@@ -43,19 +43,33 @@ export default function App() {
     audio.addEventListener("ended", handleStopped);
     audio.addEventListener("error", handleStopped);
 
-    // Respect current-session OFF preference; otherwise attempt autoplay on load
+    // Respect current-session OFF preference; otherwise attempt autoplay on load.
+    // Desktop browsers commonly block unmuted autoplay until the visitor interacts.
     const pref = getSessionPreference(storageKey);
-    if (pref !== "off") {
+    const tryPlay = () => {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {
-          // Browser blocked unmuted autoplay; toggle stays ready for visitor
-          setMusicPlaying(false);
-        });
+        playPromise.catch(() => setMusicPlaying(false));
       }
+    };
+
+    if (pref !== "off") {
+      tryPlay();
     }
 
+    // If autoplay was blocked, start on the first interaction anywhere on the page.
+    // Do not intercept the floating music button: its own click handler toggles playback.
+    const handleFirstInteraction = (event) => {
+      if (event.target.closest?.(".music-toggle")) return;
+      document.removeEventListener("pointerdown", handleFirstInteraction, true);
+      if (getSessionPreference(storageKey) !== "off" && audio.paused) {
+        tryPlay();
+      }
+    };
+    document.addEventListener("pointerdown", handleFirstInteraction, true);
+
     return () => {
+      document.removeEventListener("pointerdown", handleFirstInteraction, true);
       audio.removeEventListener("playing", handlePlaying);
       audio.removeEventListener("pause", handleStopped);
       audio.removeEventListener("ended", handleStopped);
