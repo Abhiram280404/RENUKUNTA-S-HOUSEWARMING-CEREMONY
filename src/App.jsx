@@ -12,79 +12,82 @@ import { indianAudio } from "./utils/indianAudio";
 
 export default function App() {
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [userMuted, setUserMuted] = useState(false);
   const userMutedRef = useRef(false);
 
-  const handleToggleMusic = useCallback(async () => {
+  const handleToggleMusic = useCallback(() => {
     if (musicPlaying) {
       userMutedRef.current = true;
+      setUserMuted(true);
       indianAudio.stop();
-      setMusicPlaying(false);
     } else {
       userMutedRef.current = false;
-      const started = await indianAudio.start();
-      if (started) {
-        setMusicPlaying(true);
-      }
+      setUserMuted(false);
+      void indianAudio.start();
     }
   }, [musicPlaying]);
 
-  const handleEnterHome = useCallback(async () => {
+  const handleEnterHome = useCallback(() => {
     const target = document.getElementById("welcome");
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    if (!musicPlaying && !userMutedRef.current) {
-      const started = await indianAudio.start();
-      if (started) {
-        setMusicPlaying(true);
-      }
+    if (!userMutedRef.current) {
+      void indianAudio.start();
     }
-  }, [musicPlaying]);
+  }, []);
 
   useEffect(() => {
+    const unsubscribe = indianAudio.subscribe(setMusicPlaying);
     let cancelled = false;
-    const interactionEvents = ["pointerdown", "touchstart", "click", "keydown"];
+
+    const activationEvents = [
+      "click",
+      "touchend",
+      "pointerup",
+      "mousedown",
+      "keydown",
+      "touchstart",
+    ];
 
     const detachListeners = () => {
-      interactionEvents.forEach((evt) => {
+      activationEvents.forEach((evt) => {
         window.removeEventListener(evt, unlockOnFirstGesture, true);
       });
     };
 
-    const tryAutoStart = async () => {
-      if (cancelled || userMutedRef.current) return false;
-      const started = await indianAudio.start();
-      if (started && !cancelled && !userMutedRef.current) {
-        setMusicPlaying(true);
-        detachListeners();
-        return true;
-      }
-      return false;
-    };
-
     function unlockOnFirstGesture(event) {
-      if (event.target?.closest?.(".music-toggle")) {
-        return;
-      }
-      void tryAutoStart();
+      if (cancelled || userMutedRef.current) return;
+      if (event.target?.closest?.(".music-toggle")) return;
+
+      // Call start() synchronously inside the event handler for iOS/Chrome activation
+      indianAudio.start().then((started) => {
+        if (started) {
+          detachListeners();
+        }
+      });
     }
 
+    // Attach first-gesture unlock listeners immediately so any tap/click/key
+    // unlocks audio even if the browser keeps initial resume() pending.
+    activationEvents.forEach((evt) => {
+      window.addEventListener(evt, unlockOnFirstGesture, {
+        capture: true,
+        passive: true,
+      });
+    });
+
     // Attempt immediate playback when the invitation opens
-    tryAutoStart().then((started) => {
-      if (!started && !cancelled && !userMutedRef.current) {
-        // Fallback for browsers that block audio until the first user gesture
-        interactionEvents.forEach((evt) => {
-          window.addEventListener(evt, unlockOnFirstGesture, {
-            capture: true,
-            passive: true,
-          });
-        });
+    indianAudio.start().then((started) => {
+      if (started && !cancelled) {
+        detachListeners();
       }
     });
 
     return () => {
       cancelled = true;
       detachListeners();
+      unsubscribe();
       indianAudio.stop();
     };
   }, []);
@@ -92,7 +95,11 @@ export default function App() {
   return (
     <div className="invitation-app">
       <PetalCanvas />
-      <MusicToggle isPlaying={musicPlaying} onToggle={handleToggleMusic} />
+      <MusicToggle
+        isPlaying={musicPlaying}
+        userMuted={userMuted}
+        onToggle={handleToggleMusic}
+      />
 
       <HeroSection onEnterHome={handleEnterHome} />
 

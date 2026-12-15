@@ -1,17 +1,15 @@
 /**
  * Traditional Indian Instrumental Web Audio Engine (Raag Mohanam / Bhupali)
  * ---------------------------------------------------------------------------
- * Generates a gentle, auspicious tanpura drone paired with soft veena/santoor
- * plucks and warm bansuri-inspired tones entirely via the Web Audio API.
- * Starts strictly on user gesture and cleans up gracefully on toggle/unmount.
+ * Generates a warm tanpura drone paired with soft veena/santoor plucks and
+ * gentle bansuri-inspired tones via the Web Audio API.
+ * Attempts immediate playback on open and syncs via AudioContext `statechange`
+ * so any browser-enforced first-gesture unlock starts audio cleanly.
  */
 
-// Pentatonic auspicious frequencies rooted at D#3 / D3 (Sa = 146.83 Hz - D3)
-// Mohanam / Bhupali intervals: Sa (1), Re2 (9/8), Ga3 (5/4), Pa (3/2), Dha2 (5/3), Sa' (2)
 const SA = 146.83; // D3 - warm, meditative pitch
 const SCALE_RATIOS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3];
 
-// Gentle traditional melodic phrases (indices into SCALE_RATIOS)
 const PHRASES = [
   [0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0],
   [2, 3, 4, 5, 6, 5, 4, 3, 2, 3, 1, 0],
@@ -23,15 +21,29 @@ class IndianInstrumentalEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
-    this.reverbNode = null;
+    this.inputBus = null;
     this.droneNodes = [];
     this.schedulerTimer = null;
     this.isPlaying = false;
+    this.wantsPlay = false;
     this.phraseIndex = 0;
     this.noteIndex = 0;
+    this.listeners = new Set();
   }
 
-  _createImpulseResponse(ctx, seconds = 2.6, decay = 2.4) {
+  subscribe(listener) {
+    this.listeners.add(listener);
+    listener(this.isPlaying);
+    return () => this.listeners.delete(listener);
+  }
+
+  _notify() {
+    for (const listener of this.listeners) {
+      listener(this.isPlaying);
+    }
+  }
+
+  _createImpulseResponse(ctx, seconds = 2.2, decay = 2.6) {
     const rate = ctx.sampleRate;
     const length = Math.floor(rate * seconds);
     const impulse = ctx.createBuffer(2, length, rate);
@@ -40,7 +52,7 @@ class IndianInstrumentalEngine {
       const data = impulse.getChannelData(ch);
       for (let i = 0; i < length; i += 1) {
         const env = Math.pow(1 - i / length, decay);
-        data[i] = (Math.random() * 2 - 1) * env * 0.45;
+        data[i] = (Math.random() * 2 - 1) * env * 0.42;
       }
     }
     return impulse;
@@ -56,19 +68,24 @@ class IndianInstrumentalEngine {
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
 
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+    compressor.knee.setValueAtTime(18, ctx.currentTime);
+    compressor.ratio.setValueAtTime(3, ctx.currentTime);
+
     const lowpass = ctx.createBiquadFilter();
     lowpass.type = "lowpass";
-    lowpass.frequency.setValueAtTime(2400, ctx.currentTime);
-    lowpass.Q.setValueAtTime(0.7, ctx.currentTime);
+    lowpass.frequency.setValueAtTime(2800, ctx.currentTime);
+    lowpass.Q.setValueAtTime(0.6, ctx.currentTime);
 
     const convolver = ctx.createConvolver();
     convolver.buffer = this._createImpulseResponse(ctx);
 
     const dryGain = ctx.createGain();
-    dryGain.gain.setValueAtTime(0.65, ctx.currentTime);
+    dryGain.gain.setValueAtTime(0.75, ctx.currentTime);
 
     const wetGain = ctx.createGain();
-    wetGain.gain.setValueAtTime(0.45, ctx.currentTime);
+    wetGain.gain.setValueAtTime(0.4, ctx.currentTime);
 
     lowpass.connect(dryGain);
     lowpass.connect(convolver);
@@ -76,7 +93,17 @@ class IndianInstrumentalEngine {
 
     dryGain.connect(masterGain);
     wetGain.connect(masterGain);
-    masterGain.connect(ctx.destination);
+    masterGain.connect(compressor);
+    compressor.connect(ctx.destination);
+
+    ctx.onstatechange = () => {
+      if (ctx.state === "running" && this.wantsPlay && !this.isPlaying) {
+        this._beginPlayback();
+      } else if (ctx.state !== "running" && this.isPlaying) {
+        this.isPlaying = false;
+        this._notify();
+      }
+    };
 
     this.ctx = ctx;
     this.masterGain = masterGain;
@@ -87,12 +114,11 @@ class IndianInstrumentalEngine {
     if (!this.ctx || this.droneNodes.length > 0) return;
     const now = this.ctx.currentTime;
 
-    // Pa (G3/A3), Sa (D4), Sa (D4 detuned), Sa_low (D3)
     const droneSpecs = [
-      { freq: SA * 1.5, gain: 0.045, type: "triangle" },
-      { freq: SA * 2, gain: 0.055, type: "sine" },
-      { freq: SA * 2 * 1.0025, gain: 0.032, type: "triangle" },
-      { freq: SA, gain: 0.06, type: "sine" },
+      { freq: SA * 1.5, gain: 0.075, type: "triangle" },
+      { freq: SA * 2, gain: 0.095, type: "sine" },
+      { freq: SA * 2 * 1.0025, gain: 0.055, type: "triangle" },
+      { freq: SA, gain: 0.1, type: "sine" },
     ];
 
     droneSpecs.forEach((spec, idx) => {
@@ -102,18 +128,17 @@ class IndianInstrumentalEngine {
 
       const filter = this.ctx.createBiquadFilter();
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(spec.freq * 2.6, now);
+      filter.frequency.setValueAtTime(spec.freq * 2.8, now);
 
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(spec.gain, now);
 
-      // Gentle breathing LFO to mimic plucked tanpura shimmer
       const lfo = this.ctx.createOscillator();
       lfo.type = "sine";
       lfo.frequency.setValueAtTime(0.14 + idx * 0.045, now);
 
       const lfoGain = this.ctx.createGain();
-      lfoGain.gain.setValueAtTime(spec.gain * 0.35, now);
+      lfoGain.gain.setValueAtTime(spec.gain * 0.3, now);
 
       lfo.connect(lfoGain);
       lfoGain.connect(gain.gain);
@@ -154,19 +179,19 @@ class IndianInstrumentalEngine {
 
     const filter = this.ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(freq * 4.5, startTime);
+    filter.frequency.setValueAtTime(freq * 4.8, startTime);
     filter.frequency.exponentialRampToValueAtTime(
-      Math.max(240, freq * 1.4),
+      Math.max(260, freq * 1.5),
       startTime + duration
     );
 
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(0.11, startTime + 0.035);
+    env.gain.linearRampToValueAtTime(0.22, startTime + 0.03);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     const harmGain = this.ctx.createGain();
-    harmGain.gain.setValueAtTime(0.28, startTime);
+    harmGain.gain.setValueAtTime(0.32, startTime);
 
     osc1.connect(filter);
     osc2.connect(harmGain);
@@ -180,26 +205,25 @@ class IndianInstrumentalEngine {
     osc2.stop(startTime + duration + 0.05);
   }
 
-  _playBansuriBreath(freq, startTime, duration = 2.8) {
+  _playBansuriBreath(freq, startTime, duration = 2.7) {
     if (!this.ctx || !this.inputBus) return;
 
     const osc = this.ctx.createOscillator();
     osc.type = "sine";
-    // Subtle gamaka glide up into the note
     osc.frequency.setValueAtTime(freq * 0.96, startTime);
-    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.22);
+    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.2);
 
     const vibrato = this.ctx.createOscillator();
     vibrato.frequency.setValueAtTime(4.2, startTime);
     const vibGain = this.ctx.createGain();
-    vibGain.gain.setValueAtTime(2.5, startTime);
+    vibGain.gain.setValueAtTime(2.6, startTime);
     vibrato.connect(vibGain);
     vibGain.connect(osc.frequency);
 
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(0.055, startTime + 0.45);
-    env.gain.linearRampToValueAtTime(0.04, startTime + duration * 0.65);
+    env.gain.linearRampToValueAtTime(0.11, startTime + 0.4);
+    env.gain.linearRampToValueAtTime(0.08, startTime + duration * 0.65);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc.connect(env);
@@ -212,27 +236,26 @@ class IndianInstrumentalEngine {
   }
 
   _scheduleNextNote() {
-    if (!this.isPlaying || !this.ctx) return;
+    if (!this.isPlaying || !this.ctx || this.ctx.state !== "running") return;
 
     const phrase = PHRASES[this.phraseIndex % PHRASES.length];
     const ratioIdx = phrase[this.noteIndex % phrase.length];
     const freq = SA * 2 * SCALE_RATIOS[ratioIdx];
-    const now = this.ctx.currentTime + 0.06;
+    const now = this.ctx.currentTime + 0.04;
 
     this._playVeenaPluck(freq, now, 2.3);
 
-    // Every 3rd note, add a soft bansuri breath counter-tone
     if (this.noteIndex % 3 === 0) {
-      this._playBansuriBreath(freq, now + 0.12, 2.7);
+      this._playBansuriBreath(freq, now + 0.1, 2.7);
     }
 
     this.noteIndex += 1;
-    let delayMs = 950 + (this.noteIndex % 2 === 0 ? 250 : 0);
+    let delayMs = 920 + (this.noteIndex % 2 === 0 ? 220 : 0);
 
     if (this.noteIndex >= phrase.length) {
       this.noteIndex = 0;
       this.phraseIndex += 1;
-      delayMs = 2100; // Peaceful pause between phrases
+      delayMs = 1900;
     }
 
     this.schedulerTimer = window.setTimeout(() => {
@@ -240,60 +263,78 @@ class IndianInstrumentalEngine {
     }, delayMs);
   }
 
-  async start() {
-    this._setupContext();
-    if (!this.ctx) return false;
+  _beginPlayback() {
+    if (!this.ctx || this.isPlaying || !this.wantsPlay) return;
+    if (this.ctx.state !== "running") return;
 
-    if (this.ctx.state === "suspended") {
-      try {
-        await Promise.race([
-          this.ctx.resume(),
-          new Promise((resolve) => window.setTimeout(resolve, 120)),
-        ]);
-      } catch {
-        return false;
-      }
-    }
-
-    if (this.ctx.state !== "running") {
-      return false;
-    }
-
-    if (this.isPlaying) return true;
     this.isPlaying = true;
-
     const now = this.ctx.currentTime;
     this._startTanpuraDrone();
+
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(
       Math.max(0.0001, this.masterGain.gain.value),
       now
     );
-    this.masterGain.gain.linearRampToValueAtTime(0.55, now + 1.4);
+    this.masterGain.gain.linearRampToValueAtTime(0.85, now + 0.65);
 
     this._scheduleNextNote();
-    return true;
+    this._notify();
+  }
+
+  /**
+   * Synchronously initiates AudioContext + resume() within the caller's
+   * activation frame so Safari and Chrome treat it as a valid user gesture.
+   */
+  start() {
+    this.wantsPlay = true;
+    this._setupContext();
+    if (!this.ctx) return Promise.resolve(false);
+
+    if (this.ctx.state === "running") {
+      this._beginPlayback();
+      return Promise.resolve(true);
+    }
+
+    return this.ctx
+      .resume()
+      .then(() => {
+        if (this.ctx && this.ctx.state === "running" && this.wantsPlay) {
+          this._beginPlayback();
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false);
   }
 
   stop() {
-    if (!this.ctx || !this.isPlaying) return;
-    this.isPlaying = false;
+    this.wantsPlay = false;
 
     if (this.schedulerTimer) {
       window.clearTimeout(this.schedulerTimer);
       this.schedulerTimer = null;
     }
 
+    if (!this.ctx) {
+      this.isPlaying = false;
+      this._notify();
+      return;
+    }
+
+    this.isPlaying = false;
+    this._notify();
+
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.7);
+    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.55);
 
     window.setTimeout(() => {
-      if (!this.isPlaying) {
+      if (!this.isPlaying && !this.wantsPlay) {
         this._stopTanpuraDrone();
       }
-    }, 750);
+    }, 600);
   }
 }
 

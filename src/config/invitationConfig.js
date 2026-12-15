@@ -125,6 +125,7 @@ export const INVITATION_CONFIG = {
   music: {
     labelOn: "Music: On",
     labelOff: "Music: Off",
+    labelTap: "Tap for Music",
     ragaTitle: "Raag Mohanam • Instrumental",
   },
 };

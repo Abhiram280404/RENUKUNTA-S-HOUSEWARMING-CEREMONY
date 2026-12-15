@@ -1,7 +1,13 @@
 import React from "react";
 import { INVITATION_CONFIG } from "../config/invitationConfig";
 
-export function MusicToggle({ isPlaying, onToggle }) {
+export function MusicToggle({ isPlaying, userMuted, onToggle }) {
+  const label = isPlaying
+    ? INVITATION_CONFIG.music.labelOn
+    : userMuted
+      ? INVITATION_CONFIG.music.labelOff
+      : INVITATION_CONFIG.music.labelTap;
+
   return (
     <button
       type="button"
@@ -20,11 +26,7 @@ export function MusicToggle({ isPlaying, onToggle }) {
         <span className="music-bar" />
         <span className="music-bar" />
       </span>
-      <span className="music-label">
-        {isPlaying
-          ? INVITATION_CONFIG.music.labelOn
-          : INVITATION_CONFIG.music.labelOff}
-      </span>
+      <span className="music-label">{label}</span>
     </button>
   );
 }
