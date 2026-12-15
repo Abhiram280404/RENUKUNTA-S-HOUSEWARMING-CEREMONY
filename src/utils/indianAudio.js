@@ -245,7 +245,18 @@ class IndianInstrumentalEngine {
     if (!this.ctx) return false;
 
     if (this.ctx.state === "suspended") {
-      await this.ctx.resume();
+      try {
+        await Promise.race([
+          this.ctx.resume(),
+          new Promise((resolve) => window.setTimeout(resolve, 120)),
+        ]);
+      } catch {
+        return false;
+      }
+    }
+
+    if (this.ctx.state !== "running") {
+      return false;
     }
 
     if (this.isPlaying) return true;
