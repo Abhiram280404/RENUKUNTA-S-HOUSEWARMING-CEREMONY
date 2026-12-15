@@ -32,16 +32,16 @@ export default function App() {
   const [musicPlaying, setMusicPlaying] = useState(false);
 
   useEffect(() => {
-    const audio = new Audio(audioSrc);
-    audio.loop = true;
-    audio.preload = "auto";
-    audioRef.current = audio;
+    const audio = audioRef.current;
+    if (!audio) return undefined;
 
-    const handlePlay = () => setMusicPlaying(true);
-    const handlePause = () => setMusicPlaying(false);
+    const handlePlaying = () => setMusicPlaying(true);
+    const handleStopped = () => setMusicPlaying(false);
 
-    audio.addEventListener("play", handlePlay);
-    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("playing", handlePlaying);
+    audio.addEventListener("pause", handleStopped);
+    audio.addEventListener("ended", handleStopped);
+    audio.addEventListener("error", handleStopped);
 
     // Respect current-session OFF preference; otherwise attempt autoplay on load
     const pref = getSessionPreference(storageKey);
@@ -56,10 +56,11 @@ export default function App() {
     }
 
     return () => {
-      audio.removeEventListener("play", handlePlay);
-      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("playing", handlePlaying);
+      audio.removeEventListener("pause", handleStopped);
+      audio.removeEventListener("ended", handleStopped);
+      audio.removeEventListener("error", handleStopped);
       audio.pause();
-      audioRef.current = null;
     };
   }, [audioSrc, storageKey]);
 
@@ -91,6 +92,7 @@ export default function App() {
 
   return (
     <div className="invitation-app">
+      <audio ref={audioRef} src={audioSrc} loop preload="auto" playsInline />
       <PetalCanvas />
       <MusicToggle isPlaying={musicPlaying} onToggle={handleToggleMusic} />
 

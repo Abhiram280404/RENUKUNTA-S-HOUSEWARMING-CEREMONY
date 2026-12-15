@@ -38,7 +38,7 @@ export const INVITATION_CONFIG = {
     ctaLabel: "ENTER OUR HOME",
     buildingImage: "/assets/renukunta-home.jpg",
     buildingAlt:
-      "Renukunta family's newly built multi-storey residence in Raja Rajeshwara Nagar, Kondapur",
+      "Renukunta family's newly built multi-storey residence in Raja Rajeshwara Nagar, Kondapur, Hyderabad – 500084",
   },
 
   welcome: {
@@ -91,8 +91,8 @@ export const INVITATION_CONFIG = {
       "PLOT NO. 1242",
       "NEAR: BABAI HOTEL",
       "OPP: R G BATTLEDORE ACADEMY",
-      "RAJA RAJESHWARA NAGAR,",
-      "KONDAPUR",
+      "RAJA RAJESHWARA NAGAR, KONDAPUR",
+      "HYDERABAD – 500084",
     ],
     coordinatesLabel: "GPS COORDINATES",
     coordinates: "17°28'05.5\"N 78°21'11.3\"E",
@@ -103,7 +103,7 @@ export const INVITATION_CONFIG = {
     qrCaption: "Scan to navigate directly to our home.",
     qrImage: "/assets/house_location_qr.png",
     qrAlt:
-      "QR code for Google Maps directions to Plot No. 1242, Raja Rajeshwara Nagar, Kondapur",
+      "QR code for Google Maps directions to Plot No. 1242, Raja Rajeshwara Nagar, Kondapur, Hyderabad – 500084",
   },
 
   lunch: {
