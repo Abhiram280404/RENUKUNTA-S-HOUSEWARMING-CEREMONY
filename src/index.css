@@ -80,70 +80,41 @@ a {
   z-index: 50;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 10px 16px;
-  min-height: 44px;
-  border-radius: 999px;
-  border: 1px solid rgba(209, 173, 100, 0.55);
-  background: rgba(15, 34, 25, 0.86);
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(209, 173, 100, 0.72);
+  background: rgba(15, 34, 25, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--ivory);
-  font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 1.15rem;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgba(15, 34, 25, 0.25);
+  box-shadow: 0 8px 24px rgba(15, 34, 25, 0.28),
+    inset 0 0 0 2px rgba(209, 173, 100, 0.14);
   transition: transform 0.25s var(--ease-architectural), border-color 0.25s ease,
-    background-color 0.25s ease;
+    background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .music-toggle:hover {
-  transform: translateY(-1px);
+  transform: translateY(-1px) scale(1.04);
   border-color: var(--gold-bright);
 }
 
 .music-toggle.is-playing {
   background: rgba(22, 48, 36, 0.94);
   border-color: var(--gold-bright);
-  color: #f9ebd0;
+  box-shadow: 0 8px 24px rgba(15, 34, 25, 0.34),
+    0 0 14px rgba(209, 173, 100, 0.35);
 }
 
-.music-bars {
+.music-icon {
   display: inline-flex;
-  align-items: flex-end;
-  gap: 2.5px;
-  height: 13px;
-}
-
-.music-bar {
-  width: 2.5px;
-  height: 5px;
-  border-radius: 2px;
-  background-color: var(--gold-bright);
-  transition: height 0.2s ease;
-}
-
-.music-toggle.is-playing .music-bar:nth-child(1) {
-  animation: musicBar 0.9s ease-in-out infinite;
-}
-.music-toggle.is-playing .music-bar:nth-child(2) {
-  animation: musicBar 0.75s ease-in-out 0.2s infinite;
-}
-.music-toggle.is-playing .music-bar:nth-child(3) {
-  animation: musicBar 1.05s ease-in-out 0.35s infinite;
-}
-
-@keyframes musicBar {
-  0%,
-  100% {
-    height: 4px;
-  }
-  50% {
-    height: 13px;
-  }
+  align-items: center;
+  justify-content: center;
 }
 
 /* Layout Helpers */
@@ -1317,9 +1288,9 @@ a {
    ========================================================================== */
 @media (max-width: 480px) {
   .music-toggle {
-    padding: 8px 13px;
-    font-size: 0.72rem;
-    min-height: 40px;
+    width: 42px;
+    height: 42px;
+    font-size: 1.05rem;
   }
 
   .hero-section {

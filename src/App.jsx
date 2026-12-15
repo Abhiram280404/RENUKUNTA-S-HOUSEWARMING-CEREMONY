@@ -8,98 +8,91 @@ import { LunchSection } from "./components/LunchSection";
 import { MusicToggle } from "./components/MusicToggle";
 import { PetalCanvas } from "./components/PetalCanvas";
 import { WelcomeSection } from "./components/WelcomeSection";
-import { indianAudio } from "./utils/indianAudio";
+import { INVITATION_CONFIG } from "./config/invitationConfig";
+
+function getSessionPreference(key) {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function setSessionPreference(key, value) {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
 
 export default function App() {
+  const { audioSrc, storageKey } = INVITATION_CONFIG.music;
+  const audioRef = useRef(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
-  const [userMuted, setUserMuted] = useState(false);
-  const userMutedRef = useRef(false);
+
+  useEffect(() => {
+    const audio = new Audio(audioSrc);
+    audio.loop = true;
+    audio.preload = "auto";
+    audioRef.current = audio;
+
+    const handlePlay = () => setMusicPlaying(true);
+    const handlePause = () => setMusicPlaying(false);
+
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+
+    // Respect current-session OFF preference; otherwise attempt autoplay on load
+    const pref = getSessionPreference(storageKey);
+    if (pref !== "off") {
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          // Browser blocked unmuted autoplay; toggle stays ready for visitor
+          setMusicPlaying(false);
+        });
+      }
+    }
+
+    return () => {
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, [audioSrc, storageKey]);
 
   const handleToggleMusic = useCallback(() => {
-    if (musicPlaying) {
-      userMutedRef.current = true;
-      setUserMuted(true);
-      indianAudio.stop();
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (!audio.paused) {
+      audio.pause();
+      setSessionPreference(storageKey, "off");
+      setMusicPlaying(false);
     } else {
-      userMutedRef.current = false;
-      setUserMuted(false);
-      void indianAudio.start();
+      setSessionPreference(storageKey, "on");
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          setMusicPlaying(false);
+        });
+      }
     }
-  }, [musicPlaying]);
+  }, [storageKey]);
 
   const handleEnterHome = useCallback(() => {
     const target = document.getElementById("welcome");
     if (target) {
       target.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    if (!userMutedRef.current) {
-      void indianAudio.start();
-    }
-  }, []);
-
-  useEffect(() => {
-    const unsubscribe = indianAudio.subscribe(setMusicPlaying);
-    let cancelled = false;
-
-    const activationEvents = [
-      "click",
-      "touchend",
-      "pointerup",
-      "mousedown",
-      "keydown",
-      "touchstart",
-    ];
-
-    const detachListeners = () => {
-      activationEvents.forEach((evt) => {
-        window.removeEventListener(evt, unlockOnFirstGesture, true);
-      });
-    };
-
-    function unlockOnFirstGesture(event) {
-      if (cancelled || userMutedRef.current) return;
-      if (event.target?.closest?.(".music-toggle")) return;
-
-      // Call start() synchronously inside the event handler for iOS/Chrome activation
-      indianAudio.start().then((started) => {
-        if (started) {
-          detachListeners();
-        }
-      });
-    }
-
-    // Attach first-gesture unlock listeners immediately so any tap/click/key
-    // unlocks audio even if the browser keeps initial resume() pending.
-    activationEvents.forEach((evt) => {
-      window.addEventListener(evt, unlockOnFirstGesture, {
-        capture: true,
-        passive: true,
-      });
-    });
-
-    // Attempt immediate playback when the invitation opens
-    indianAudio.start().then((started) => {
-      if (started && !cancelled) {
-        detachListeners();
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      detachListeners();
-      unsubscribe();
-      indianAudio.stop();
-    };
   }, []);
 
   return (
     <div className="invitation-app">
       <PetalCanvas />
-      <MusicToggle
-        isPlaying={musicPlaying}
-        userMuted={userMuted}
-        onToggle={handleToggleMusic}
-      />
+      <MusicToggle isPlaying={musicPlaying} onToggle={handleToggleMusic} />
 
       <HeroSection onEnterHome={handleEnterHome} />
 

@@ -1,12 +1,8 @@
 import React from "react";
 import { INVITATION_CONFIG } from "../config/invitationConfig";
 
-export function MusicToggle({ isPlaying, userMuted, onToggle }) {
-  const label = isPlaying
-    ? INVITATION_CONFIG.music.labelOn
-    : userMuted
-      ? INVITATION_CONFIG.music.labelOff
-      : INVITATION_CONFIG.music.labelTap;
+export function MusicToggle({ isPlaying, onToggle }) {
+  const { iconOn, iconOff, titleOn, titleOff } = INVITATION_CONFIG.music;
 
   return (
     <button
@@ -14,19 +10,12 @@ export function MusicToggle({ isPlaying, userMuted, onToggle }) {
       onClick={onToggle}
       className={`music-toggle ${isPlaying ? "is-playing" : ""}`}
       aria-pressed={isPlaying}
-      aria-label={
-        isPlaying
-          ? "Turn off traditional instrumental background music"
-          : "Turn on traditional instrumental background music"
-      }
-      title={INVITATION_CONFIG.music.ragaTitle}
+      aria-label={isPlaying ? titleOn : titleOff}
+      title={isPlaying ? titleOn : titleOff}
     >
-      <span className="music-bars" aria-hidden="true">
-        <span className="music-bar" />
-        <span className="music-bar" />
-        <span className="music-bar" />
+      <span className="music-icon" aria-hidden="true">
+        {isPlaying ? iconOn : iconOff}
       </span>
-      <span className="music-label">{label}</span>
     </button>
   );
 }

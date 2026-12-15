@@ -123,9 +123,11 @@ export const INVITATION_CONFIG = {
   },
 
   music: {
-    labelOn: "Music: On",
-    labelOff: "Music: Off",
-    labelTap: "Tap for Music",
-    ragaTitle: "Raag Mohanam • Instrumental",
+    audioSrc: "/assets/background-music.mp3",
+    storageKey: "renukunta_music_pref",
+    iconOn: "🔊",
+    iconOff: "🔇",
+    titleOn: "Music On — Click to Pause",
+    titleOff: "Music Off — Click to Play",
   },
 };
