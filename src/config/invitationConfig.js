@@ -61,22 +61,23 @@ export const INVITATION_CONFIG = {
       },
       {
         number: "02",
-        title: "SATYANARAYANA VRATAM",
-        description: "Divine blessings and prayers.",
-        icon: "vratam",
-      },
-      {
-        number: "03",
         title: "GANAPATHI HOMAM",
         description:
           "Seeking Lord Ganesha's blessings for an auspicious beginning.",
         icon: "homam",
       },
+      {
+        number: "03",
+        title: "SATYANARAYANA VRATAM",
+        description:
+          "Divine blessings and prayers.",
+        icon: "vratam",
+      },
     ],
   },
 
   date: {
-    sectionLabel: "SAVE THE AUSPICIOUS DAY",
+    sectionLabel: "SAVE THE AUSPICIOUS DATE",
     fullDate: "Wednesday, 23 December 2026",
     dayOfWeek: "WEDNESDAY",
     dayNumber: "23",
