@@ -108,7 +108,7 @@ export const INVITATION_CONFIG = {
   },
 
   lunch: {
-    sectionLabel: "HOSPITALITY & FEAST",
+    sectionLabel: "FEAST",
     announcement: "LUNCH FOLLOWS",
     subtitle: "Join us in sharing a traditional celebratory meal together.",
   },
